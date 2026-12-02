@@ -5,7 +5,7 @@ on:
       publish:
         description: Criar PRs draft (false = somente diagnóstico)
         type: boolean
-        default: false
+        default: true
       max_findings:
           description: Número máximo de débitos técnicos identificados
           type: choice
