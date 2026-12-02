@@ -91,9 +91,6 @@ def main():
         generated = 0
 
         for d in debts:
-            
-            if generated >= max_prs:
-                break
 
             print(f"[AGENT] Analisando: {d['title']}", flush=True)
             confidence = d['confidence'].strip().lower()
