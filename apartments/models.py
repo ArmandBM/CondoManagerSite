@@ -23,12 +23,15 @@ class Complains(models.Model):
     received_at = models.DateTimeField(auto_now_add=True)
 
     #For the status field
+    PENDING = "PENDING"
+    RESOLVED = "RESOLVED"
+    IGNORED = "IGNORED"
     STATUS = {
-        "PENDING": "Pending",
-        "RESOLVED": "Resolved",
-        "IGNORED": "Ignored",
+        PENDING: "Pending",
+        RESOLVED: "Resolved",
+        IGNORED: "Ignored",
     }
-    status = models.CharField(max_length=10, choices=STATUS, default=STATUS["PENDING"])
+    status = models.CharField(max_length=10, choices=STATUS, default=PENDING)
 
     def __str__(self):
         return f"Complain by {self.user.username} at {self.received_at}: {self.complain_text}. Status: {self.status}"
