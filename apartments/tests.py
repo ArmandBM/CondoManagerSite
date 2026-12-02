@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from .models import Apartment, Complains, Package
@@ -139,7 +141,12 @@ class ComplaintViewTests(TestCase):
         complain = Complains.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
+
+        Complains._meta.get_field("status").clean(complain.status, complain)
+        self.assertTrue(Complains.objects.filter(pk=complain.pk, status="PENDING").exists())
+        self.assertEqual(complain.get_status_display(), "Pending")
+        self.assertContains(response, "<td>Pending</td>", html=True)
 
     def test_empty_complain_shows_validation_error(self):
         self.client.login(username=self.user.username, password=self.password)
@@ -195,7 +202,7 @@ class ModelTests(TestCase):
             complain_text="Noisy hallway",
         )
 
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
 
     def test_user_string_includes_username_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
@@ -205,3 +212,41 @@ class ModelTests(TestCase):
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+
+class ComplaintStatusMigrationTests(TransactionTestCase):
+    migrate_from = ("apartments", "0005_complains_received_at")
+    migrate_to = ("apartments", "0006_fix_complains_status")
+
+    def tearDown(self):
+        # Restore the current schema even if an assertion fails.
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_only_legacy_pending_status_is_converted(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+        User = old_apps.get_model("apartments", "User")
+        Complaint = old_apps.get_model("apartments", "Complains")
+        user = User.objects.create(username="migration-resident")
+        statuses = ["Pending", "PENDING", "RESOLVED", "IGNORED", "CUSTOM"]
+        records = [
+            Complaint.objects.create(user=user, complain_text=status, status=status)
+            for status in statuses
+        ]
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        new_apps = executor.loader.project_state([self.migrate_to]).apps
+        Complaint = new_apps.get_model("apartments", "Complains")
+
+        self.assertEqual(
+            [Complaint.objects.get(pk=record.pk).status for record in records],
+            ["PENDING", "PENDING", "RESOLVED", "IGNORED", "CUSTOM"],
+        )
+        self.assertEqual(Complaint.objects.filter(status="PENDING").count(), 2)
+        complaint = Complaint.objects.create(user_id=user.pk, complain_text="New complaint")
+        self.assertEqual(complaint.status, "PENDING")
+        Complaint._meta.get_field("status").clean(complaint.status, complaint)
