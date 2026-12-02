@@ -8,7 +8,7 @@ MODEL_EFFORTS = {
     'google/gemini-pro-latest': 'high',
     'google/gemini-flash-latest': 'medium',
     'z-ai/glm-latest': 'high',
-    'moonshotai/kimi-k3': 'high'
+    'moonshotai/kimi-k3': 'max'
 }
 
 def run(*args, cwd=ROOT, env=None, capture=False):
