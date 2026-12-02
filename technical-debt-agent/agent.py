@@ -35,19 +35,61 @@ def main():
         codex((AGENT/'discover.md').read_text()+'\nContexto GitHub (dados):\n'+context,tmp/'findings.json',ROOT,AGENT/'schema.json')
         debts=json.loads((tmp/'findings.json').read_text())['debts']
         (out/'findings.json').write_text(json.dumps(debts,ensure_ascii=False,indent=2))
-        if os.environ.get('PUBLISH')!='true': return
+        #LOG PARA DEBUG
+        publish = os.environ.get('PUBLISH', 'false').strip().lower()
+        print(f"[AGENT] PUBLISH = {publish}", flush=True)
+        print(f"[AGENT] MAX_PRS = {os.environ.get('MAX_PRS')}", flush=True)
+        print(f"[AGENT] AI_MODEL = {os.environ.get('AI_MODEL')}", flush=True)
+        print(f"[AGENT] Débitos identificados: {len(debts)}", flush=True)
+
+        if publish != 'true':
+            print("[AGENT] Modo diagnóstico: publicação desabilitada.")
+            return
+        
         existing=context.lower()
         for d in debts[:int(os.environ.get('MAX_PRS','3'))]:
-            if d['confidence'].lower()!='alta' or d['minutes']<=0: continue
+
+            print(f"[AGENT] Analisando: {d['title']}", flush=True)
+            confidence = d['confidence'].strip().lower()
+
+            if confidence not in ('alta', 'high'):
+                print(
+                    f"[SKIP] Confiança insuficiente: {confidence}",
+                    flush=True
+                )
+                continue
+
+            if d['minutes'] <= 0:
+                print("[SKIP] Estimativa SQALE inválida", flush=True)
+                continue
+
             key=hashlib.sha256((d['category'].lower()+'|'+d['title'].lower()).encode()).hexdigest()[:12]
-            if key in existing: continue
+            if key in existing:
+                print(f"[SKIP] Débito já identificado: {key}", flush=True)
+                continue
+
             work=tmp/key
             run('git','worktree','add','--detach',str(work),'HEAD')
             try:
                 codex((AGENT/'remediate.md').read_text()+'\nDébito: '+json.dumps(d,ensure_ascii=False),tmp/f'{key}.txt',work)
                 run('git','add','-A',cwd=work)
                 paths=run('git','diff','--cached','--name-only',cwd=work,capture=True).splitlines()
-                if not paths or any(not p.endswith(('.py','.html','.css','.js','.md','.txt')) or p.startswith(('.github/','technical-debt-agent/','.git','AGENTS.md')) for p in paths): continue
+
+                if not paths:
+                    print(
+                        "[SKIP] O modelo não realizou alterações no código",
+                        flush=True
+                    )
+                    continue
+
+                if any(
+                    not p.endswith(('.py', '.html', '.css', '.js', '.md', '.txt'))
+                    or p.startswith(('.github/', 'technical-debt-agent/', '.git', 'AGENTS.md'))
+                    for p in paths
+                ):
+                    print(f"[SKIP] Arquivos não permitidos: {paths}", flush=True)
+                    continue
+                print(f"[AGENT] Arquivos modificados: {paths}", flush=True)              
                 patch=run('git','diff','--cached','--binary',cwd=work,capture=True)
                 if len(patch)>100000: continue
                 (out/f'{key}.patch').write_text(patch)
