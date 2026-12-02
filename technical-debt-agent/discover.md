@@ -25,3 +25,25 @@ Utilize python manage.py check quando aplicável.
 
 Não considere uma falha de configuração do ambiente
 como um débito técnico do software.
+
+## Escopo da análise e remediação
+
+O objetivo principal deste agente é identificar
+débitos técnicos do software CondoManagerSite.
+
+Priorize problemas relacionados ao código da
+aplicação Django, regras de negócio, arquitetura,
+segurança, desempenho e testes.
+
+Débitos relacionados aos próprios scripts do agente
+ou à infraestrutura de automação devem ser
+encaminhados para avaliação humana.
+
+Não selecione esses débitos como candidatos à
+remediação automática quando sua correção exigir
+alterações nos seguintes diretórios:
+
+- .github/
+- technical-debt-agent/
+
+Não tente contornar essas restrições.

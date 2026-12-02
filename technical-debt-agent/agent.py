@@ -47,7 +47,14 @@ def main():
             return
         
         existing=context.lower()
-        for d in debts[:int(os.environ.get('MAX_PRS','3'))]:
+
+        max_prs = int(os.environ.get('MAX_PRS', '3'))
+        generated = 0
+
+        for d in debts:
+            
+            if generated >= max_prs:
+                break
 
             print(f"[AGENT] Analisando: {d['title']}", flush=True)
             confidence = d['confidence'].strip().lower()
@@ -94,5 +101,13 @@ def main():
                 if len(patch)>100000: continue
                 (out/f'{key}.patch').write_text(patch)
                 (out/f'{key}.json').write_text(json.dumps(d,ensure_ascii=False))
+                
+                generated += 1
+                print(
+                    f"[AGENT] Correções geradas: "
+                    f"{generated}/{max_prs}",
+                    flush=True
+                )
+                
             finally: run('git','worktree','remove','--force',str(work))
 if __name__=='__main__': main()
