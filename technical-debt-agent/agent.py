@@ -6,6 +6,7 @@ def run(*args, cwd=ROOT, env=None, capture=False):
     return subprocess.run(args,cwd=cwd,env=env,check=True,text=True,stdout=subprocess.PIPE if capture else None).stdout
 
 def codex(prompt, output, cwd, schema=None):
+
     model = os.environ.get(
         'AI_MODEL',
         'openai/gpt-6.1-sol'
@@ -22,7 +23,22 @@ def codex(prompt, output, cwd, schema=None):
         str(output)
     ]
 
-    if schema:
+    # Configuração específica para GLM
+    if model == 'z-ai/glm-latest':
+
+        effort = 'high'
+
+        cmd += [
+            '-c',
+            f'model_reasoning_effort="{effort}"'
+        ]
+
+        print(
+            f"[GLM] Reasoning effort: {effort}",
+            flush=True
+        )
+
+    if schema and model != 'z-ai/glm-latest':
         cmd += ['--output-schema', str(schema)]
 
     run(*cmd, prompt, cwd=cwd)
