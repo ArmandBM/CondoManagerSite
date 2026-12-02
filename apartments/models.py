@@ -18,17 +18,21 @@ class User(AbstractUser):
         return f"{self.username} - Apartment: {self.apartament.name if self.apartament else 'None'}"
 
 class Complains(models.Model):
+    PENDING = "PENDING"
+    RESOLVED = "RESOLVED"
+    IGNORED = "IGNORED"
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     complain_text = models.TextField()
     received_at = models.DateTimeField(auto_now_add=True)
 
     #For the status field
     STATUS = {
-        "PENDING": "Pending",
-        "RESOLVED": "Resolved",
-        "IGNORED": "Ignored",
+        PENDING: "Pending",
+        RESOLVED: "Resolved",
+        IGNORED: "Ignored",
     }
-    status = models.CharField(max_length=10, choices=STATUS, default=STATUS["PENDING"])
+    status = models.CharField(max_length=10, choices=STATUS, default=PENDING)
 
     def __str__(self):
         return f"Complain by {self.user.username} at {self.received_at}: {self.complain_text}. Status: {self.status}"
