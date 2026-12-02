@@ -1,5 +1,10 @@
+from contextlib import redirect_stdout
+from io import StringIO
+
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from .models import Apartment, Complains, Package
@@ -114,6 +119,20 @@ class PackageViewTests(TestCase):
         self.assertContains(response, own_package.package_name)
         self.assertNotContains(response, "Other parcel")
 
+    def test_package_listing_does_not_write_to_stdout(self):
+        package = Package.objects.create(
+            apartament=self.apartment,
+            package_name="Synthetic private parcel",
+        )
+        self.client.force_login(self.user)
+        output = StringIO()
+
+        with redirect_stdout(output):
+            response = self.client.get(reverse("packages"))
+
+        self.assertContains(response, package.package_name)
+        self.assertEqual(output.getvalue(), "")
+
 
 class ComplaintViewTests(TestCase):
     def setUp(self):
@@ -170,6 +189,30 @@ class ComplaintViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, own_complain.complain_text)
         self.assertNotContains(response, "Another resident's complaint")
+
+    def test_complaint_listing_is_silent_and_queries_do_not_grow_with_rows(self):
+        self.client.force_login(self.user)
+        query_counts = []
+        for count in (1, 5):
+            with self.subTest(complaints=count):
+                Complains.objects.all().delete()
+                texts = [f"Synthetic private complaint {i}" for i in range(count)]
+                Complains.objects.bulk_create([
+                    Complains(user=self.user, complain_text=text) for text in texts
+                ])
+                output = StringIO()
+
+                with redirect_stdout(output), CaptureQueriesContext(connection) as queries:
+                    response = self.client.get(reverse("complains"))
+
+                query_counts.append(len(queries))
+                self.assertEqual(output.getvalue(), "")
+                self.assertTemplateUsed(response, "apartments/complain.html")
+                for text in texts:
+                    self.assertContains(response, text)
+                self.assertEqual(len(response.context["complains"]), count)
+
+        self.assertEqual(query_counts[0], query_counts[1])
 
 
 class ModelTests(TestCase):
