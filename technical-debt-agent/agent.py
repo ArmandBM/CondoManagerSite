@@ -6,9 +6,26 @@ def run(*args, cwd=ROOT, env=None, capture=False):
     return subprocess.run(args,cwd=cwd,env=env,check=True,text=True,stdout=subprocess.PIPE if capture else None).stdout
 
 def codex(prompt, output, cwd, schema=None):
-    cmd=['codex','exec','--sandbox','read-only' if schema else 'workspace-write','-o',str(output)]
-    if schema: cmd += ['--output-schema',str(schema)]
-    run(*cmd,prompt,cwd=cwd)
+    model = os.environ.get(
+        'AI_MODEL',
+        'openai/gpt-6.1-sol'
+    )
+
+    cmd = [
+        'codex',
+        'exec',
+        '--model',
+        model,
+        '--sandbox',
+        'read-only' if schema else 'workspace-write',
+        '-o',
+        str(output)
+    ]
+
+    if schema:
+        cmd += ['--output-schema', str(schema)]
+
+    run(*cmd, prompt, cwd=cwd)
 
 def main():
     out=pathlib.Path(os.environ['RUNNER_TEMP']) / 'debt-output'; out.mkdir(parents=True, exist_ok=True)
