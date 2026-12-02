@@ -2,35 +2,13 @@ import hashlib, json, os, pathlib, subprocess, tempfile, shutil
 ROOT=pathlib.Path.cwd()
 AGENT=ROOT/'technical-debt-agent'
 
-MODEL_EFFORTS = {
-    'openai/gpt-6.1-sol': 'high',
-    'anthropic/claude-opus-5.5': 'high',
-    'google/gemini-pro-latest': 'high',
-    'google/gemini-flash-latest': 'medium',
-    'z-ai/glm-latest': 'high',
-    'moonshotai/kimi-k3': 'max'
-}
-
 def run(*args, cwd=ROOT, env=None, capture=False):
     return subprocess.run(args,cwd=cwd,env=env,check=True,text=True,stdout=subprocess.PIPE if capture else None).stdout
 
 def codex(prompt, output, cwd, schema=None):
-
     model = os.environ.get(
         'AI_MODEL',
         'openai/gpt-6.1-sol'
-    )
-
-    effort = MODEL_EFFORTS.get(model, 'high')
-
-    print(
-        f"[CODEX] Modelo: {model}",
-        flush=True
-    )
-
-    print(
-        f"[CODEX] Reasoning effort: {effort}",
-        flush=True
     )
 
     cmd = [
@@ -38,8 +16,6 @@ def codex(prompt, output, cwd, schema=None):
         'exec',
         '--model',
         model,
-        '-c',
-        f'model_reasoning_effort="{effort}"',
         '--sandbox',
         'read-only' if schema else 'workspace-write',
         '-o',
