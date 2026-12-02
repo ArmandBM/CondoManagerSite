@@ -32,13 +32,53 @@ def main():
     context=pathlib.Path(os.environ['DEBT_CONTEXT']).read_text()[:80000]
     with tempfile.TemporaryDirectory() as tmp:
         tmp=pathlib.Path(tmp)
-        codex((AGENT/'discover.md').read_text()+'\nContexto GitHub (dados):\n'+context,tmp/'findings.json',ROOT,AGENT/'schema.json')
-        debts=json.loads((tmp/'findings.json').read_text())['debts']
+        max_findings = int(os.environ.get('MAX_FINDINGS', '5'))
+
+        if not 1 <= max_findings <= 10:
+            raise ValueError("MAX_FINDINGS deve estar entre 1 e 10")
+
+        discovery_prompt = (
+            (AGENT / 'discover.md').read_text()
+            + f'\n\nIdentifique e retorne no máximo '
+            f'{max_findings} débitos técnicos independentes.'
+            + '\nNão invente débitos para atingir o limite.'
+            + '\nPriorize os débitos por impacto e confiança.'
+            + '\nContexto GitHub (dados):\n'
+            + context
+        )
+
+        codex(
+            discovery_prompt,
+            tmp / 'findings.json',
+            ROOT,
+            AGENT / 'schema.json'
+        )
+
+        raw_debts = json.loads(
+            (tmp / 'findings.json').read_text()
+        )['debts']
+
+        debts = raw_debts[:max_findings]
+
+        print(
+            f"[AGENT] Limite de achados: {max_findings}",
+            flush=True
+        )
+
+        print(
+            f"[AGENT] Achados retornados pela IA: {len(raw_debts)}",
+            flush=True
+        )
+
+        print(
+            f"[AGENT] Achados selecionados: {len(debts)}",
+            flush=True
+        )
         (out/'findings.json').write_text(json.dumps(debts,ensure_ascii=False,indent=2))
         #LOG PARA DEBUG
         publish = os.environ.get('PUBLISH', 'false').strip().lower()
         print(f"[AGENT] PUBLISH = {publish}", flush=True)
-        print(f"[AGENT] MAX_PRS = {os.environ.get('MAX_PRS')}", flush=True)
+        print(f"[AGENT] MAX_FINDINGS = {max_findings}", flush=True)
         print(f"[AGENT] AI_MODEL = {os.environ.get('AI_MODEL')}", flush=True)
         print(f"[AGENT] Débitos identificados: {len(debts)}", flush=True)
 
@@ -48,7 +88,6 @@ def main():
         
         existing=context.lower()
 
-        max_prs = int(os.environ.get('MAX_PRS', '3'))
         generated = 0
 
         for d in debts:
@@ -105,9 +144,23 @@ def main():
                 generated += 1
                 print(
                     f"[AGENT] Correções geradas: "
-                    f"{generated}/{max_prs}",
+                    f"{generated}/{len(debts)}",
                     flush=True
-                )
-                
+                ) 
             finally: run('git','worktree','remove','--force',str(work))
+        print(
+            f"[SUMMARY] Débitos identificados: {len(debts)}",
+            flush=True
+            )
+
+        print(
+            f"[SUMMARY] Correções geradas: {generated}",
+            flush=True
+            )
+
+        print(
+            f"[SUMMARY] Débitos sem correção: "
+            f"{len(debts) - generated}",
+            flush=True
+            )
 if __name__=='__main__': main()
