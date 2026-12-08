@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from .models import Apartment, Complains, Package
@@ -40,6 +40,42 @@ class LoginViewTests(TestCase):
             response.context["error"],
             "Invalid username or password.",
         )
+
+
+class LogoutViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="resident")
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.user)
+
+    def test_get_is_rejected_and_preserves_session(self):
+        response = self.client.get(reverse("logout"))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.headers["Allow"], "POST")
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.user.pk))
+
+    def test_post_without_csrf_token_is_rejected_and_preserves_session(self):
+        response = self.client.post(reverse("logout"))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.user.pk))
+
+    def test_post_with_form_csrf_token_logs_user_out(self):
+        response = self.client.get(reverse("index"))
+        self.assertContains(
+            response,
+            f'<form action="{reverse("logout")}" method="post">',
+        )
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
+        response = self.client.post(
+            reverse("logout"),
+            {"csrfmiddlewaretoken": response.context["csrf_token"]},
+        )
+
+        self.assertRedirects(response, reverse("login"))
+        self.assertNotIn("_auth_user_id", self.client.session)
 
 
 class IndexViewTests(TestCase):
