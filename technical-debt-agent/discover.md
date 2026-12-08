@@ -205,8 +205,8 @@ Utilize as seguintes referências iniciais:
 | Duplicação | 15 + 5 × ocorrências |
 | Complexidade excessiva | 30 + 10 × pontos excedentes |
 | Código morto | 10 × ocorrências |
-| Ausência de testes | 30 × cenários |
-| Dependências problemáticas | 60 + esforço de compatibilização |
+| Ausência de testes | 60 + 30 × cenários |
+| Dependências problemáticas |90 x número de dependências |
 | Arquitetura | Soma das estimativas das tarefas necessárias |
 | Segurança | Soma das estimativas das tarefas necessárias |
 | Desempenho | Soma das estimativas das tarefas necessárias |
