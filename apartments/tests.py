@@ -29,6 +29,17 @@ class LoginViewTests(TestCase):
             str(self.user.pk),
         )
 
+    def test_authenticated_user_is_redirected_to_index(self):
+        self.client.login(username=self.user.username, password=self.password)
+
+        response = self.client.get(reverse("login"))
+
+        self.assertRedirects(response, reverse("index"))
+        self.assertEqual(
+            self.client.session["_auth_user_id"],
+            str(self.user.pk),
+        )
+
     def test_invalid_password_shows_error(self):
         response = self.client.post(
             reverse("login"),
