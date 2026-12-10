@@ -58,7 +58,10 @@ def main():
             + f'\n\nIdentifique e retorne no máximo '
             f'{max_findings} débitos técnicos independentes.'
             + '\nNão invente débitos para atingir o limite.'
-            + '\nPriorize os débitos por impacto e confiança.'
+            + '\nPriorize obrigatoriamente os débitos técnicos '
+                'autodeclarados nos comentários dos desenvolvedores.'
+            + '\nSomente após avaliar esses débitos, investigue '
+                'outros problemas para preencher as vagas restantes.'
             + '\nContexto GitHub (dados):\n'
             + context
         )
