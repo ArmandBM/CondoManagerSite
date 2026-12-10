@@ -29,10 +29,10 @@ Utilize as ferramentas disponíveis para ler e investigar efetivamente os arquiv
 Considere:
 
 - Código-fonte atual.
+- Comentários dos desenvolvedores.
 - Documentação e README.
 - Configurações e dependências.
 - Testes automatizados.
-- Comentários dos desenvolvedores.
 - Histórico de commits.
 - Issues e pull requests.
 - Resultados de verificações executadas em ambiente seguro.
@@ -106,6 +106,8 @@ Investigue as seguintes categorias:
 Investigue comentários como TODO, FIXME, HACK, XXX e outras indicações de soluções temporárias ou limitações conhecidas.
 
 A existência de um comentário, isoladamente, não comprova um débito técnico. Confirme sua relevância no código atual.
+
+Débitos técnicos autodeclarados devem ser tratados prioritariamente.
 
 ## 5. Contexto tecnológico: Python e Django
 
