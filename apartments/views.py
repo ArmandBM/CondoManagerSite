@@ -12,6 +12,9 @@ def index(request):
     })
 
 def login_view(request):
+    if request.user.is_authenticated:
+        return HttpResponseRedirect(reverse("index"))
+
     if not request.user.is_authenticated:
         if request.method == "POST":
             username = request.POST.get("username")
