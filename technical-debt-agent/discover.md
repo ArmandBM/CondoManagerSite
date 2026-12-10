@@ -107,7 +107,6 @@ Investigue comentários como TODO, FIXME, HACK, XXX e outras indicações de sol
 
 A existência de um comentário, isoladamente, não comprova um débito técnico. Confirme sua relevância no código atual.
 
-Débitos técnicos autodeclarados devem ser tratados prioritariamente.
 
 ## 5. Contexto tecnológico: Python e Django
 
@@ -259,12 +258,13 @@ Respeite o número máximo de achados informado pelo orquestrador.
 
 Priorize os débitos considerando:
 
-1. Impacto técnico e funcional.
-2. Riscos de segurança e integridade.
-3. Qualidade das evidências.
-4. Consequências para manutenção e evolução.
-5. Contexto real de utilização.
-6. Esforço estimado de remediação.
+1. Débitos técnicos autodeclarados em comentários
+2. Impacto técnico e funcional.
+3. Riscos de segurança e integridade.
+4. Qualidade das evidências.
+5. Consequências para manutenção e evolução.
+6. Contexto real de utilização.
+7. Esforço estimado de remediação.
 
 Apresente os achados em ordem decrescente de prioridade.
 
