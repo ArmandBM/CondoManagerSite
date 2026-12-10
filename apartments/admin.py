@@ -15,5 +15,12 @@ class CustomUserAdmin(UserAdmin):
     )
         
 admin.site.register(User, CustomUserAdmin)
-admin.site.register(Complains)
+
+
+class ComplainsAdmin(admin.ModelAdmin):
+    list_display = ("apartament", "user", "status", "received_at")
+    list_filter = ("apartament", "status")
+
+
+admin.site.register(Complains, ComplainsAdmin)
 admin.site.register(Package)

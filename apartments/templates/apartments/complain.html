@@ -17,6 +17,7 @@
     <thead>
         <tr>
             <th>Complain</th>
+            <th>Apartment</th>
             <th>Status</th>
             <th>Created on</th>
         </tr>
@@ -25,6 +26,7 @@
         {% for complain in complains %}
         <tr>
             <td>{{ complain.complain_text }}</td>
+            <td>{{ complain.apartament.name }}</td>
             <td>{{ complain.status }}</td>
             <td>{{ complain.received_at }}</td>
         </tr>
