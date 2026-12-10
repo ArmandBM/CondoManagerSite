@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from apartments.models import Apartment, User, Complains, Package
+from apartments.models import Apartment, User, Complaint, Package
 
 # Register your models here.
 admin.site.register(Apartment)
@@ -15,5 +15,5 @@ class CustomUserAdmin(UserAdmin):
     )
         
 admin.site.register(User, CustomUserAdmin)
-admin.site.register(Complains)
+admin.site.register(Complaint)
 admin.site.register(Package)

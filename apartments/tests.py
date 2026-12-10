@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Apartment, Complains, Package
+from .models import Apartment, Complaint, Package
 
 
 class LoginViewTests(TestCase):
@@ -136,7 +136,7 @@ class ComplaintViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        complain = Complains.objects.get()
+        complain = Complaint.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
         self.assertEqual(complain.status, "Pending")
@@ -152,14 +152,14 @@ class ComplaintViewTests(TestCase):
             response,
             "Please enter a complaint before submitting.",
         )
-        self.assertFalse(Complains.objects.exists())
+        self.assertFalse(Complaint.objects.exists())
 
     def test_user_sees_only_their_own_complains(self):
-        own_complain = Complains.objects.create(
+        own_complain = Complaint.objects.create(
             user=self.user,
             complain_text="My complaint",
         )
-        Complains.objects.create(
+        Complaint.objects.create(
             user=self.other_user,
             complain_text="Another resident's complaint",
         )
@@ -170,6 +170,37 @@ class ComplaintViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, own_complain.complain_text)
         self.assertNotContains(response, "Another resident's complaint")
+
+
+class AdminComplaintTests(TestCase):
+    def test_admin_lists_and_creates_complaint(self):
+        password = "CorrectHorseBatteryStaple123!"
+        admin_user = get_user_model().objects.create_superuser(
+            username="admin",
+            password=password,
+        )
+        self.client.login(username="admin", password=password)
+
+        changelist_response = self.client.get(
+            reverse("admin:apartments_complaint_changelist")
+        )
+        self.assertEqual(changelist_response.status_code, 200)
+
+        add_response = self.client.post(
+            reverse("admin:apartments_complaint_add"),
+            {
+                "user": admin_user.id,
+                "complain_text": "Intercom is not working.",
+                "status": "PENDING",
+            },
+            follow=True,
+        )
+        complaint = Complaint.objects.get()
+
+        self.assertEqual(add_response.status_code, 200)
+        self.assertEqual(complaint.user, admin_user)
+        self.assertEqual(complaint.complain_text, "Intercom is not working.")
+        self.assertContains(add_response, "Intercom is not working.")
 
 
 class ModelTests(TestCase):
@@ -190,7 +221,7 @@ class ModelTests(TestCase):
 
     def test_complain_defaults_to_pending(self):
         user = get_user_model().objects.create_user(username="resident")
-        complain = Complains.objects.create(
+        complain = Complaint.objects.create(
             user=user,
             complain_text="Noisy hallway",
         )
