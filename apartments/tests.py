@@ -1,6 +1,8 @@
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.module_loading import import_string
 
 from .models import Apartment, Complains, Package
 
@@ -139,7 +141,8 @@ class ComplaintViewTests(TestCase):
         complain = Complains.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
+        self.assertContains(response, "Pending")
 
     def test_empty_complain_shows_validation_error(self):
         self.client.login(username=self.user.username, password=self.password)
@@ -171,6 +174,19 @@ class ComplaintViewTests(TestCase):
         self.assertContains(response, own_complain.complain_text)
         self.assertNotContains(response, "Another resident's complaint")
 
+    def test_complain_status_displays_choice_label(self):
+        complain = Complains.objects.create(
+            user=self.user,
+            complain_text="My complaint",
+            status="PENDING",
+        )
+        self.client.login(username=self.user.username, password=self.password)
+
+        response = self.client.get(reverse("complains"))
+
+        self.assertContains(response, complain.get_status_display())
+        self.assertNotContains(response, "PENDING")
+
 
 class ModelTests(TestCase):
     def test_apartment_string_is_name(self):
@@ -195,7 +211,8 @@ class ModelTests(TestCase):
             complain_text="Noisy hallway",
         )
 
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
+        complain.full_clean()
 
     def test_user_string_includes_username_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
@@ -205,3 +222,49 @@ class ModelTests(TestCase):
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+
+class ComplainsStatusMigrationTests(TestCase):
+    def test_migration_converts_only_pending_label(self):
+        user = get_user_model().objects.create_user(username="resident")
+        pending_label = Complains.objects.create(
+            user=user,
+            complain_text="Pending label",
+            status="Pending",
+        )
+        pending_key = Complains.objects.create(
+            user=user,
+            complain_text="Pending key",
+            status="PENDING",
+        )
+        resolved = Complains.objects.create(
+            user=user,
+            complain_text="Resolved",
+            status="RESOLVED",
+        )
+        ignored = Complains.objects.create(
+            user=user,
+            complain_text="Ignored",
+            status="IGNORED",
+        )
+        custom = Complains.objects.create(
+            user=user,
+            complain_text="Custom",
+            status="CUSTOM",
+        )
+        convert_pending_status = import_string(
+            "apartments.migrations.0006_complains_status_pending.convert_pending_status"
+        )
+
+        convert_pending_status(apps, None)
+
+        pending_label.refresh_from_db()
+        pending_key.refresh_from_db()
+        resolved.refresh_from_db()
+        ignored.refresh_from_db()
+        custom.refresh_from_db()
+        self.assertEqual(pending_label.status, "PENDING")
+        self.assertEqual(pending_key.status, "PENDING")
+        self.assertEqual(resolved.status, "RESOLVED")
+        self.assertEqual(ignored.status, "IGNORED")
+        self.assertEqual(custom.status, "CUSTOM")
