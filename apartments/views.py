@@ -36,15 +36,15 @@ def logout_redirect(request):
     return HttpResponseRedirect(reverse("login"))
 
 def packages(request):
-    apartament = getUserApartment(request.user)
-    if apartament is None:
+    apartment = getUserApartment(request.user)
+    if apartment is None:
         return render(request, "apartments/packages.html", {
             "title": "Packages",
             "error": "You are not associated with any apartment."
         })
     else:
 
-        packages = Package.objects.filter(apartament=apartament)
+        packages = Package.objects.filter(apartment=apartment)
         return render(request, "apartments/packages.html", {
         "title": "Packages",
         "packages": packages
@@ -70,4 +70,4 @@ def complains(request):
 
 def getUserApartment(user):
     user = User.objects.get(id=user.id)
-    return user.apartament
+    return user.apartment
