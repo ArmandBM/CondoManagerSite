@@ -18,7 +18,18 @@ class User(AbstractUser):
         return f"{self.username} - Apartment: {self.apartament.name if self.apartament else 'None'}"
 
 class Complains(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    apartment = models.ForeignKey(
+        Apartment,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+    )
     complain_text = models.TextField()
     received_at = models.DateTimeField(auto_now_add=True)
 
@@ -31,7 +42,8 @@ class Complains(models.Model):
     status = models.CharField(max_length=10, choices=STATUS, default=STATUS["PENDING"])
 
     def __str__(self):
-        return f"Complain by {self.user.username} at {self.received_at}: {self.complain_text}. Status: {self.status}"
+        author = self.user.username if self.user else "Unknown user"
+        return f"Complain by {author} at {self.received_at}: {self.complain_text}. Status: {self.status}"
 
 class Package(models.Model):
     apartament = models.ForeignKey(Apartment, on_delete=models.CASCADE)

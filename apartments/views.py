@@ -52,10 +52,20 @@ def packages(request):
 
 def complains(request):
     complains = Complains.objects.filter(user=request.user)
+    apartment = request.user.apartament
+    if apartment is None:
+        return render(request, "apartments/complain.html", {
+            "title": "Complains",
+            "error": "You are not associated with any apartment.",
+        })
     if request.method =="POST":
         complain_text = request.POST.get("complain")
         if complain_text:
-            Complains.objects.create(user=request.user, complain_text=complain_text)
+            Complains.objects.create(
+                user=request.user,
+                apartment=apartment,
+                complain_text=complain_text,
+            )
         else:
             return render(request, "apartments/complain.html", {
                 "title": "Complains",
