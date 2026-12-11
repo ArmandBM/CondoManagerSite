@@ -139,7 +139,7 @@ class ComplaintViewTests(TestCase):
         complain = Complains.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
 
     def test_empty_complain_shows_validation_error(self):
         self.client.login(username=self.user.username, password=self.password)
@@ -169,6 +169,7 @@ class ComplaintViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, own_complain.complain_text)
+        self.assertContains(response, own_complain.get_status_display())
         self.assertNotContains(response, "Another resident's complaint")
 
 
@@ -195,7 +196,8 @@ class ModelTests(TestCase):
             complain_text="Noisy hallway",
         )
 
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
+        complain.full_clean()
 
     def test_user_string_includes_username_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
