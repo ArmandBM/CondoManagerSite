@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import authenticate, login, logout
 from django.http import HttpResponseRedirect
 from django.urls import reverse
-from .models import User, Apartment, Complains, Package
+from .models import User, Apartment, Complaint, Package
 
 @login_required(login_url="login")
 def index(request):
@@ -51,20 +51,20 @@ def packages(request):
         })
 
 def complains(request):
-    complains = Complains.objects.filter(user=request.user)
+    complains = Complaint.objects.filter(user=request.user)
     if request.method =="POST":
         complain_text = request.POST.get("complain")
         if complain_text:
-            Complains.objects.create(user=request.user, complain_text=complain_text)
+            Complaint.objects.create(user=request.user, complain_text=complain_text)
         else:
             return render(request, "apartments/complain.html", {
-                "title": "Complains",
+                "title": "Complaints",
                 "error": "Please enter a complaint before submitting.",
                 "complains": complains
             })
         
     return render(request, "apartments/complain.html", {
-        "title": "Complains",
+        "title": "Complaints",
         "complains": complains
     })
 
