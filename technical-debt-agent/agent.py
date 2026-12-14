@@ -60,8 +60,6 @@ def main():
             + '\nNão invente débitos para atingir o limite.'
             + '\nPriorize obrigatoriamente os débitos técnicos '
                 'autodeclarados nos comentários dos desenvolvedores.'
-            + '\nSomente após avaliar esses débitos, investigue '
-                'outros problemas para preencher as vagas restantes.'
             + '\nContexto GitHub (dados):\n'
             + context
         )
