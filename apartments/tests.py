@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from .models import Apartment, Complains, Package
@@ -139,7 +141,8 @@ class ComplaintViewTests(TestCase):
         complain = Complains.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
+        self.assertContains(response, "<td>Pending</td>", html=True)
 
     def test_empty_complain_shows_validation_error(self):
         self.client.login(username=self.user.username, password=self.password)
@@ -195,7 +198,10 @@ class ModelTests(TestCase):
             complain_text="Noisy hallway",
         )
 
-        self.assertEqual(complain.status, "Pending")
+        complain.refresh_from_db()
+        self.assertEqual(complain.status, "PENDING")
+        Complains._meta.get_field("status").clean(complain.status, complain)
+        self.assertEqual(Complains.objects.get(status="PENDING"), complain)
 
     def test_user_string_includes_username_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
@@ -205,3 +211,42 @@ class ModelTests(TestCase):
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+
+class ComplaintStatusMigrationTests(TransactionTestCase):
+    def test_only_legacy_pending_status_is_normalized(self):
+        before = [("apartments", "0005_complains_received_at")]
+        after = [("apartments", "0006_normalize_complains_status")]
+        executor = MigrationExecutor(connection)
+        self.addCleanup(self.restore_migrations)
+        executor.migrate(before)
+        old_apps = executor.loader.project_state(before).apps
+        user = old_apps.get_model("apartments", "User").objects.create(
+            username="resident",
+        )
+        complaints = old_apps.get_model("apartments", "Complains")
+        records = {
+            status: complaints.objects.create(
+                user_id=user.pk, complain_text=status, status=status,
+            ).pk
+            for status in ("Pending", "PENDING", "RESOLVED", "IGNORED", "UNKNOWN")
+        }
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        new_apps = executor.loader.project_state(after).apps
+        complaints = new_apps.get_model("apartments", "Complains")
+
+        self.assertEqual(complaints.objects.count(), len(records))
+        for original, pk in records.items():
+            with self.subTest(status=original):
+                self.assertEqual(
+                    complaints.objects.get(pk=pk).status,
+                    "PENDING" if original == "Pending" else original,
+                )
+        complaint = complaints.objects.create(user_id=user.pk, complain_text="New")
+        self.assertEqual(complaint.status, "PENDING")
+
+    def restore_migrations(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
