@@ -2,7 +2,6 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 # TODO: Fix the typo in the field name "apartament" to "apartment" in the User model and related code.
-# TODO: Change class name "Complains" to "Complaint" and make the necessary migration
 # TODO: Change class "Complains" connecting it to the Apartment model instead of the User model.
  
 class Apartment(models.Model):
@@ -17,7 +16,7 @@ class User(AbstractUser):
     def __str__(self):
         return f"{self.username} - Apartment: {self.apartament.name if self.apartament else 'None'}"
 
-class Complains(models.Model):
+class Complaint(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     complain_text = models.TextField()
     received_at = models.DateTimeField(auto_now_add=True)

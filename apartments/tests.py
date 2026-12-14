@@ -1,8 +1,11 @@
+from django.contrib.admin import site
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Apartment, Complains, Package
+from .models import Apartment, Complaint, Package
 
 
 class LoginViewTests(TestCase):
@@ -136,7 +139,7 @@ class ComplaintViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        complain = Complains.objects.get()
+        complain = Complaint.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
         self.assertEqual(complain.status, "Pending")
@@ -152,14 +155,14 @@ class ComplaintViewTests(TestCase):
             response,
             "Please enter a complaint before submitting.",
         )
-        self.assertFalse(Complains.objects.exists())
+        self.assertFalse(Complaint.objects.exists())
 
     def test_user_sees_only_their_own_complains(self):
-        own_complain = Complains.objects.create(
+        own_complain = Complaint.objects.create(
             user=self.user,
             complain_text="My complaint",
         )
-        Complains.objects.create(
+        Complaint.objects.create(
             user=self.other_user,
             complain_text="Another resident's complaint",
         )
@@ -190,12 +193,24 @@ class ModelTests(TestCase):
 
     def test_complain_defaults_to_pending(self):
         user = get_user_model().objects.create_user(username="resident")
-        complain = Complains.objects.create(
+        complain = Complaint.objects.create(
             user=user,
             complain_text="Noisy hallway",
         )
 
         self.assertEqual(complain.status, "Pending")
+
+    def test_complaint_uses_current_name_in_admin_permissions(self):
+        content_type = ContentType.objects.get_for_model(Complaint)
+
+        self.assertIn(Complaint, site._registry)
+        self.assertEqual(content_type.model, "complaint")
+        self.assertTrue(
+            Permission.objects.filter(
+                content_type=content_type,
+                codename="add_complaint",
+            ).exists()
+        )
 
     def test_user_string_includes_username_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
