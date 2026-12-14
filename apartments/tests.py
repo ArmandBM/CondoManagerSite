@@ -1,5 +1,8 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.contrib import admin
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import RequestFactory, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from .models import Apartment, Complains, Package
@@ -77,7 +80,7 @@ class PackageViewTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="resident",
             password=self.password,
-            apartament=self.apartment,
+            apartment=self.apartment,
         )
 
     def test_user_without_apartment_sees_error(self):
@@ -98,11 +101,11 @@ class PackageViewTests(TestCase):
 
     def test_user_sees_only_packages_for_their_apartment(self):
         own_package = Package.objects.create(
-            apartament=self.apartment,
+            apartment=self.apartment,
             package_name="Own parcel",
         )
         Package.objects.create(
-            apartament=self.other_apartment,
+            apartment=self.other_apartment,
             package_name="Other parcel",
         )
         self.client.login(username=self.user.username, password=self.password)
@@ -181,7 +184,7 @@ class ModelTests(TestCase):
     def test_package_string_includes_name_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
         package = Package.objects.create(
-            apartament=apartment,
+            apartment=apartment,
             package_name="Letter",
         )
 
@@ -201,7 +204,65 @@ class ModelTests(TestCase):
         apartment = Apartment.objects.create(name="A101")
         user = get_user_model().objects.create_user(
             username="resident",
-            apartament=apartment,
+            apartment=apartment,
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+
+class ApartmentAdminTests(TestCase):
+    def test_apartment_is_available_in_admin_forms(self):
+        apartment = Apartment.objects.create(name="A101")
+        user = get_user_model()(username="admin", is_staff=True, is_superuser=True)
+        request = RequestFactory().get("/admin/")
+        request.user = user
+
+        for model, obj in (
+            (get_user_model(), None),
+            (get_user_model(), user),
+            (Package, None),
+        ):
+            with self.subTest(model=model.__name__, adding=obj is None):
+                form = admin.site._registry[model].get_form(request, obj)
+                self.assertIn("apartment", form.base_fields)
+                self.assertNotIn("apartament", form.base_fields)
+                self.assertEqual(
+                    form.base_fields["apartment"].clean(str(apartment.pk)),
+                    apartment,
+                )
+
+
+class ApartmentFieldMigrationTests(TransactionTestCase):
+    migrate_from = ("apartments", "0005_complains_received_at")
+    migrate_to = ("apartments", "0006_rename_apartament_apartment")
+
+    def test_rename_preserves_existing_relationships(self):
+        executor = MigrationExecutor(connection)
+        self.addCleanup(self.restore_latest_schema)
+        executor.migrate([self.migrate_from])
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+        apartment = old_apps.get_model("apartments", "Apartment").objects.create(
+            name="A101"
+        )
+        old_user = old_apps.get_model("apartments", "User")
+        resident = old_user.objects.create(username="resident", apartament=apartment)
+        unassigned = old_user.objects.create(username="unassigned")
+        package = old_apps.get_model("apartments", "Package").objects.create(
+            apartament=apartment, package_name="Letter"
+        )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+
+        resident = get_user_model().objects.get(pk=resident.pk)
+        self.assertEqual(resident.apartment_id, apartment.pk)
+        self.assertIsNone(get_user_model().objects.get(pk=unassigned.pk).apartment)
+        self.assertEqual(Package.objects.get(pk=package.pk).apartment_id, apartment.pk)
+        self.assertEqual(
+            list(Package.objects.filter(apartment=resident.apartment).values_list("pk", flat=True)),
+            [package.pk],
+        )
+
+    def restore_latest_schema(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
