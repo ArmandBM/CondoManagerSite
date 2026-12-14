@@ -69,6 +69,31 @@ class IndexViewTests(TestCase):
         self.assertContains(response, self.user.username)
 
 
+class CustomUserAdminTests(TestCase):
+    def setUp(self):
+        self.superuser = get_user_model().objects.create_superuser(
+            username="admin",
+            password="CorrectHorseBatteryStaple123!",
+        )
+        self.apartment = Apartment.objects.create(name="A101")
+        self.user = get_user_model().objects.create_user(
+            username="resident",
+            password="CorrectHorseBatteryStaple123!",
+            apartment=self.apartment,
+        )
+
+    def test_user_change_form_includes_apartment_field(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            reverse("admin:apartments_user_change", args=[self.user.pk]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("apartment", response.context["adminform"].form.fields)
+        self.assertContains(response, 'name="apartment"')
+
+
 class PackageViewTests(TestCase):
     def setUp(self):
         self.password = "CorrectHorseBatteryStaple123!"
@@ -77,7 +102,7 @@ class PackageViewTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="resident",
             password=self.password,
-            apartament=self.apartment,
+            apartment=self.apartment,
         )
 
     def test_user_without_apartment_sees_error(self):
@@ -98,11 +123,11 @@ class PackageViewTests(TestCase):
 
     def test_user_sees_only_packages_for_their_apartment(self):
         own_package = Package.objects.create(
-            apartament=self.apartment,
+            apartment=self.apartment,
             package_name="Own parcel",
         )
         Package.objects.create(
-            apartament=self.other_apartment,
+            apartment=self.other_apartment,
             package_name="Other parcel",
         )
         self.client.login(username=self.user.username, password=self.password)
@@ -181,7 +206,7 @@ class ModelTests(TestCase):
     def test_package_string_includes_name_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
         package = Package.objects.create(
-            apartament=apartment,
+            apartment=apartment,
             package_name="Letter",
         )
 
@@ -201,7 +226,7 @@ class ModelTests(TestCase):
         apartment = Apartment.objects.create(name="A101")
         user = get_user_model().objects.create_user(
             username="resident",
-            apartament=apartment,
+            apartment=apartment,
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
