@@ -41,6 +41,17 @@ class LoginViewTests(TestCase):
             "Invalid username or password.",
         )
 
+    def test_authenticated_user_is_redirected_to_index(self):
+        self.client.login(username=self.user.username, password=self.password)
+
+        response = self.client.get(reverse("login"))
+
+        self.assertRedirects(
+            response,
+            reverse("index"),
+            fetch_redirect_response=False,
+        )
+
 
 class IndexViewTests(TestCase):
     def setUp(self):
