@@ -1,5 +1,8 @@
+from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import RequestFactory, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from .models import Apartment, Complains, Package
@@ -139,7 +142,7 @@ class ComplaintViewTests(TestCase):
         complain = Complains.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
 
     def test_empty_complain_shows_validation_error(self):
         self.client.login(username=self.user.username, password=self.password)
@@ -195,7 +198,25 @@ class ModelTests(TestCase):
             complain_text="Noisy hallway",
         )
 
-        self.assertEqual(complain.status, "Pending")
+        complain.refresh_from_db()
+        self.assertEqual(complain.status, "PENDING")
+        complain.full_clean()
+        self.assertTrue(Complains.objects.filter(status="PENDING").exists())
+
+    def test_admin_form_accepts_default_status(self):
+        user = get_user_model().objects.create_user(username="resident")
+        complain = Complains(user=user, complain_text="Noisy hallway")
+        request = RequestFactory().get("/admin/apartments/complains/add/")
+        request.user = get_user_model()(is_staff=True, is_superuser=True)
+        form_class = admin.site._registry[Complains].get_form(request)
+        initial_form = form_class(instance=complain)
+        self.assertEqual(initial_form["status"].value(), "PENDING")
+        form = form_class(data={
+            "user": user.pk,
+            "complain_text": complain.complain_text,
+            "status": initial_form["status"].value(),
+        })
+        self.assertTrue(form.is_valid(), form.errors)
 
     def test_user_string_includes_username_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
@@ -205,3 +226,48 @@ class ModelTests(TestCase):
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+
+class ComplaintStatusMigrationTests(TransactionTestCase):
+    migrate_from = ("apartments", "0005_complains_received_at")
+    migrate_to = ("apartments", "0006_normalize_complains_status")
+
+    def test_normalizes_known_labels_and_preserves_other_statuses(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_from])
+        self.addCleanup(self.restore_latest_schema)
+        old_apps = executor.loader.project_state([self.migrate_from]).apps
+        user = old_apps.get_model("apartments", "User").objects.create(
+            username="resident"
+        )
+        complaints = old_apps.get_model("apartments", "Complains")
+        statuses = [
+            "Pending", "Resolved", "Ignored",
+            "PENDING", "RESOLVED", "IGNORED", "UNKNOWN", "pending", "",
+        ]
+        ids = [
+            complaints.objects.create(
+                user_id=user.pk, complain_text="Legacy complaint", status=status
+            ).pk
+            for status in statuses
+        ]
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([self.migrate_to])
+        new_apps = executor.loader.project_state([self.migrate_to]).apps
+        complaints = new_apps.get_model("apartments", "Complains")
+        self.assertEqual(
+            [complaints.objects.get(pk=pk).status for pk in ids],
+            ["PENDING", "RESOLVED", "IGNORED",
+             "PENDING", "RESOLVED", "IGNORED", "UNKNOWN", "pending", ""],
+        )
+        self.assertEqual(
+            complaints.objects.create(
+                user_id=user.pk, complain_text="New complaint"
+            ).status,
+            "PENDING",
+        )
+
+    def restore_latest_schema(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
