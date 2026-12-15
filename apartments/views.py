@@ -56,6 +56,7 @@ def complains(request):
         complain_text = request.POST.get("complain")
         if complain_text:
             Complains.objects.create(user=request.user, complain_text=complain_text)
+            return HttpResponseRedirect(reverse("complains"))
         else:
             return render(request, "apartments/complain.html", {
                 "title": "Complains",
