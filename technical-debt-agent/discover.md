@@ -170,6 +170,24 @@ Não confunda identificação anterior, proposta de remediação e resolução e
 
 O controle de duplicidade de pull requests é responsabilidade do orquestrador.
 
+### Independência entre modelos de inteligência artificial
+
+A investigação deve ser realizada de forma independente em relação às análises de outros modelos de inteligência artificial.
+
+Considere exclusivamente os pull requests convencionais dos desenvolvedores e os pull requests de débitos técnicos produzidos pelo modelo utilizado na execução atual.
+
+Ignore propostas de identificação, avaliação e remediação produzidas por outros modelos.
+
+Não utilize as conclusões de outros modelos como evidência da existência ou resolução de um débito técnico.
+
+Não consulte branches ou commits exclusivos de propostas de remediação produzidas por outros modelos.
+
+A existência de uma proposta de correção elaborada por outro modelo não impede a identificação e remediação independente do mesmo débito técnico.
+
+O código-fonte atual permanece como principal fonte de evidência. Correções efetivamente integradas à branch principal devem ser consideradas parte do estado atual do software, independentemente de sua origem.
+
+O controle de duplicidade entre propostas do mesmo modelo é responsabilidade do orquestrador.
+
 ## 8. Classificação da confiança
 
 Utilize exclusivamente os seguintes valores no campo confidence:
