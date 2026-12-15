@@ -1,8 +1,13 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
+from django.core.management import call_command
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
-from .models import Apartment, Complains, Package
+from .models import Apartment, Complaint, Package
 
 
 class LoginViewTests(TestCase):
@@ -136,7 +141,7 @@ class ComplaintViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        complain = Complains.objects.get()
+        complain = Complaint.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
         self.assertEqual(complain.status, "Pending")
@@ -152,14 +157,14 @@ class ComplaintViewTests(TestCase):
             response,
             "Please enter a complaint before submitting.",
         )
-        self.assertFalse(Complains.objects.exists())
+        self.assertFalse(Complaint.objects.exists())
 
     def test_user_sees_only_their_own_complains(self):
-        own_complain = Complains.objects.create(
+        own_complain = Complaint.objects.create(
             user=self.user,
             complain_text="My complaint",
         )
-        Complains.objects.create(
+        Complaint.objects.create(
             user=self.other_user,
             complain_text="Another resident's complaint",
         )
@@ -190,7 +195,7 @@ class ModelTests(TestCase):
 
     def test_complain_defaults_to_pending(self):
         user = get_user_model().objects.create_user(username="resident")
-        complain = Complains.objects.create(
+        complain = Complaint.objects.create(
             user=user,
             complain_text="Noisy hallway",
         )
@@ -205,3 +210,82 @@ class ModelTests(TestCase):
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+
+class ComplaintRenameMigrationTests(TransactionTestCase):
+    old_migration = "0005_complains_received_at"
+    new_migration = "0006_rename_complains_complaint"
+
+    def migrate(self, target):
+        call_command("migrate", "apartments", target, verbosity=0)
+        return MigrationExecutor(connection).loader.project_state(
+            [("apartments", target)]
+        ).apps
+
+    def test_rename_preserves_data_identity_permissions_and_admin_access(self):
+        self.addCleanup(self.migrate, self.new_migration)
+        old_apps = self.migrate(self.old_migration)
+        user = get_user_model().objects.create_user(
+            username="complaint-manager", is_staff=True
+        )
+        complaint = old_apps.get_model("apartments", "Complains").objects.create(
+            user_id=user.pk, complain_text="Noisy hallway", status="RESOLVED"
+        )
+        content_type = ContentType.objects.get(
+            app_label="apartments", model="complains"
+        )
+        permissions = {
+            action: Permission.objects.get(
+                content_type=content_type, codename=f"{action}_complains"
+            ).pk
+            for action in ("add", "change", "delete", "view")
+        }
+        user.user_permissions.add(permissions["view"])
+        group = Group.objects.create(name="Complaint managers")
+        group.permissions.add(
+            *(pk for action, pk in permissions.items() if action != "view")
+        )
+        user.groups.add(group)
+
+        self.migrate(self.new_migration)
+
+        renamed = Complaint.objects.get(pk=complaint.pk)
+        self.assertEqual(Complaint.objects.count(), 1)
+        self.assertEqual(renamed.user_id, user.pk)
+        self.assertEqual(renamed.complain_text, complaint.complain_text)
+        self.assertEqual(renamed.status, complaint.status)
+        self.assertEqual(renamed.received_at, complaint.received_at)
+        content_type.refresh_from_db()
+        self.assertEqual(content_type.model, "complaint")
+        self.assertEqual(ContentType.objects.get_for_model(Complaint).pk, content_type.pk)
+        self.assertFalse(ContentType.objects.filter(
+            app_label="apartments", model="complains"
+        ).exists())
+        for action, pk in permissions.items():
+            permission = Permission.objects.get(pk=pk)
+            self.assertEqual(permission.content_type_id, content_type.pk)
+            self.assertEqual(permission.codename, f"{action}_complaint")
+            self.assertEqual(permission.name, f"Can {action} complaint")
+            self.assertTrue(user.has_perm(f"apartments.{action}_complaint"))
+        self.assertEqual(set(user.user_permissions.values_list("pk", flat=True)),
+                         {permissions["view"]})
+        self.assertEqual(set(group.permissions.values_list("pk", flat=True)),
+                         set(permissions.values()) - {permissions["view"]})
+        self.assertEqual(Permission.objects.filter(content_type=content_type).count(), 4)
+        self.client.force_login(user)
+        response = self.client.get(reverse("admin:apartments_complaint_changelist"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, complaint.complain_text)
+        response = self.client.get(
+            reverse("admin:apartments_complaint_change", args=[complaint.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+
+        old_apps = self.migrate(self.old_migration)
+        self.assertTrue(old_apps.get_model("apartments", "Complains").objects.filter(
+            pk=complaint.pk, user_id=user.pk, complain_text=complaint.complain_text
+        ).exists())
+        content_type.refresh_from_db()
+        self.assertEqual(content_type.model, "complains")
+        for action, pk in permissions.items():
+            self.assertEqual(Permission.objects.get(pk=pk).codename, f"{action}_complains")
