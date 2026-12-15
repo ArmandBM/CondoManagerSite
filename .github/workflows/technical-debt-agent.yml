@@ -71,9 +71,23 @@ jobs:
       - name: Collect context
         env:
           GH_TOKEN: ${{ github.token }}
+          AI_MODEL: ${{ inputs.model }}
         run: |
-          gh issue list --state all --limit 50 --json number,title,body,state,comments > "$RUNNER_TEMP/context.json"
-          gh pr list --state all --limit 100 --json number,title,body,headRefName,state,comments >> "$RUNNER_TEMP/context.json"
+          gh issue list \
+            --state all \
+            --limit 50 \
+            --json number,title,body,state,comments \
+            > "$RUNNER_TEMP/issues.json"
+          gh pr list \
+            --state all \
+            --limit 100 \
+            --json number,title,body,headRefName,state,comments,author \
+            > "$RUNNER_TEMP/pull-requests.json"
+          python technical-debt-agent/filter_context.py \
+            "$RUNNER_TEMP/issues.json" \
+            "$RUNNER_TEMP/pull-requests.json" \
+            "$RUNNER_TEMP/context.json"
+          rm -f "$RUNNER_TEMP/pull-requests.json" "$RUNNER_TEMP/issues.json"
       - name: Analyze and propose changes
         env:
           NANOGPT_API_KEY: ${{ secrets.NANOGPT_API_KEY }}

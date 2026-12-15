@@ -44,8 +44,12 @@ def codex(prompt, output, cwd, schema=None):
     run(*cmd, prompt, cwd=cwd)
 
 def main():
+    model = os.environ['AI_MODEL']
     out=pathlib.Path(os.environ['RUNNER_TEMP']) / 'debt-output'; out.mkdir(parents=True, exist_ok=True)
-    context=pathlib.Path(os.environ['DEBT_CONTEXT']).read_text()[:80000]
+    context_path = pathlib.Path(os.environ['DEBT_CONTEXT'])
+    context_data = json.loads(context_path.read_text(encoding='utf-8'))
+    context = json.dumps(context_data, ensure_ascii=False, indent=2)[:80000]
+    existing_prs = context_data['pull_requests']
     with tempfile.TemporaryDirectory() as tmp:
         tmp=pathlib.Path(tmp)
         max_findings = int(os.environ.get('MAX_FINDINGS', '5'))
@@ -102,8 +106,6 @@ def main():
         if publish != 'true':
             print("[AGENT] Modo diagnóstico: publicação desabilitada.")
             return
-        
-        existing=context.lower()
 
         generated = 0
 
@@ -124,8 +126,12 @@ def main():
                 continue
 
             key=hashlib.sha256((d['category'].lower()+'|'+d['title'].lower()).encode()).hexdigest()[:12]
-            if key in existing:
-                print(f"[SKIP] Débito já identificado: {key}", flush=True)
+            already_identified = any(
+                (pr.get('title') or '').startswith(f'[TD-{key}] [{model}]')
+                for pr in existing_prs
+            )
+            if already_identified:
+                print(f"[SKIP] Débito já identificado pelo modelo {model}: {key}", flush=True)
                 continue
 
             work=tmp/key
@@ -149,18 +155,18 @@ def main():
                 ):
                     print(f"[SKIP] Arquivos não permitidos: {paths}", flush=True)
                     continue
-                print(f"[AGENT] Arquivos modificados: {paths}", flush=True)              
+                print(f"[AGENT] Arquivos modificados: {paths}", flush=True)
                 patch=run('git','diff','--cached','--binary',cwd=work,capture=True)
                 if len(patch)>100000: continue
                 (out/f'{key}.patch').write_text(patch)
                 (out/f'{key}.json').write_text(json.dumps(d,ensure_ascii=False))
-                
+
                 generated += 1
                 print(
                     f"[AGENT] Correções geradas: "
                     f"{generated}/{len(debts)}",
                     flush=True
-                ) 
+                )
             finally: run('git','worktree','remove','--force',str(work))
         print(
             f"[SUMMARY] Débitos identificados: {len(debts)}",
