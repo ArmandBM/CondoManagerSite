@@ -69,6 +69,23 @@ class IndexViewTests(TestCase):
         self.assertContains(response, self.user.username)
 
 
+class ResidentViewAuthenticationTests(TestCase):
+    def test_anonymous_requests_redirect_to_login_without_creating_complaints(self):
+        for route in ("packages", "complains"):
+            for method in ("get", "post"):
+                with self.subTest(route=route, method=method):
+                    response = getattr(self.client, method)(
+                        reverse(route),
+                        {"complain": "Anonymous complaint"} if method == "post" else {},
+                    )
+
+                    self.assertRedirects(
+                        response,
+                        f"{reverse('login')}?next={reverse(route)}",
+                    )
+                    self.assertFalse(Complains.objects.exists())
+
+
 class PackageViewTests(TestCase):
     def setUp(self):
         self.password = "CorrectHorseBatteryStaple123!"
