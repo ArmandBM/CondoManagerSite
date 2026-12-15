@@ -29,7 +29,7 @@ on:
           - anthropic/claude-opus-5.5
           - google/gemini-pro-latest
           - google/gemini-flash-latest
-          - z-ai/glm-latest
+          - z-ai/glm-5.3
           - moonshotai/kimi-k3
         default: openai/gpt-6.1-sol
 permissions: {}

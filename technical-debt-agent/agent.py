@@ -24,7 +24,7 @@ def codex(prompt, output, cwd, schema=None):
     ]
 
     # Configuração específica para GLM
-    if model == 'z-ai/glm-latest':
+    if model == 'z-ai/glm-5.3':
 
         effort = 'high'
 
@@ -38,7 +38,7 @@ def codex(prompt, output, cwd, schema=None):
             flush=True
         )
 
-    if schema and model != 'z-ai/glm-latest':
+    if schema and model != 'z-ai/glm-5.3':
         cmd += ['--output-schema', str(schema)]
 
     run(*cmd, prompt, cwd=cwd)
