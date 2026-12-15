@@ -133,13 +133,21 @@ class ComplaintViewTests(TestCase):
         response = self.client.post(
             reverse("complains"),
             {"complain": "The elevator is not working."},
+            follow=True,
         )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse("complains"))
+        self.assertEqual(response.request["REQUEST_METHOD"], "GET")
         complain = Complains.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
         self.assertEqual(complain.status, "Pending")
+        self.assertContains(response, complain.complain_text)
+
+        response = self.client.get(reverse("complains"))
+
+        self.assertContains(response, complain.complain_text)
+        self.assertEqual(Complains.objects.count(), 1)
 
     def test_empty_complain_shows_validation_error(self):
         self.client.login(username=self.user.username, password=self.password)
