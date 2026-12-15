@@ -41,6 +41,31 @@ class LoginViewTests(TestCase):
             "Invalid username or password.",
         )
 
+    def test_authenticated_user_get_login_redirects_to_home(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("login"))
+
+        self.assertRedirects(
+            response,
+            reverse("index"),
+            fetch_redirect_response=False,
+        )
+
+    def test_authenticated_user_post_login_redirects_to_home(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("login"),
+            {"username": self.user.username, "password": "wrong-password"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("index"),
+            fetch_redirect_response=False,
+        )
+
 
 class IndexViewTests(TestCase):
     def setUp(self):
