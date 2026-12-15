@@ -117,7 +117,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
-LOGIN_URL = 'apartments/templates/apartments/login.html'
+LOGIN_URL = 'login'
 
 MAILERS = {
     'default': {
