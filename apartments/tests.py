@@ -41,6 +41,26 @@ class LoginViewTests(TestCase):
             "Invalid username or password.",
         )
 
+    def test_authenticated_user_is_redirected_to_index(self):
+        self.client.force_login(self.user)
+        session = self.client.session
+        session["resident_preference"] = "saved"
+        session.save()
+        session_key = session.session_key
+
+        for method in ("get", "post"):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(reverse("login"))
+
+                self.assertRedirects(response, reverse("index"))
+                self.assertEqual(self.client.session.session_key, session_key)
+                self.assertEqual(
+                    self.client.session["_auth_user_id"], str(self.user.pk)
+                )
+                self.assertEqual(
+                    self.client.session["resident_preference"], "saved"
+                )
+
 
 class IndexViewTests(TestCase):
     def setUp(self):
