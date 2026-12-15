@@ -80,6 +80,25 @@ class PackageViewTests(TestCase):
             apartament=self.apartment,
         )
 
+    def test_anonymous_user_is_redirected_to_login_on_get(self):
+        response = self.client.get(reverse("packages"))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('packages')}",
+            fetch_redirect_response=False,
+        )
+
+    def test_anonymous_post_does_not_create_package(self):
+        response = self.client.post(reverse("packages"))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('packages')}",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(Package.objects.exists())
+
     def test_user_without_apartment_sees_error(self):
         user = get_user_model().objects.create_user(
             username="no-apartment",
@@ -126,6 +145,28 @@ class ComplaintViewTests(TestCase):
             username="neighbor",
             password=self.password,
         )
+
+    def test_anonymous_user_is_redirected_to_login_on_get(self):
+        response = self.client.get(reverse("complains"))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('complains')}",
+            fetch_redirect_response=False,
+        )
+
+    def test_anonymous_post_does_not_create_complain(self):
+        response = self.client.post(
+            reverse("complains"),
+            {"complain": "Anonymous complaint"},
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('complains')}",
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(Complains.objects.exists())
 
     def test_authenticated_user_can_create_complain(self):
         self.client.login(username=self.user.username, password=self.password)
