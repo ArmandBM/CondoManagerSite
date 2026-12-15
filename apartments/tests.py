@@ -1,5 +1,8 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.contrib import admin
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import RequestFactory, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from .models import Apartment, Complains, Package
@@ -139,7 +142,7 @@ class ComplaintViewTests(TestCase):
         complain = Complains.objects.get()
         self.assertEqual(complain.user, self.user)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
-        self.assertEqual(complain.status, "Pending")
+        self.assertEqual(complain.status, "PENDING")
 
     def test_empty_complain_shows_validation_error(self):
         self.client.login(username=self.user.username, password=self.password)
@@ -195,7 +198,28 @@ class ModelTests(TestCase):
             complain_text="Noisy hallway",
         )
 
-        self.assertEqual(complain.status, "Pending")
+        complain.refresh_from_db()
+        self.assertEqual(complain.status, "PENDING")
+        complain.full_clean()
+        self.assertTrue(Complains.objects.filter(status="PENDING", pk=complain.pk).exists())
+
+    def test_admin_form_accepts_default_status(self):
+        user = get_user_model().objects.create_user(username="admin", is_superuser=True)
+        request = RequestFactory().get("/admin/apartments/complains/add/")
+        request.user = user
+        form_class = admin.site._registry[Complains].get_form(request)
+        initial_form = form_class()
+        self.assertEqual(initial_form["status"].value(), "PENDING")
+
+        form = form_class(data={
+            "user": user.pk,
+            "complain_text": "Noisy hallway",
+            "status": initial_form["status"].value(),
+        })
+        self.assertTrue(form.is_valid(), form.errors)
+        complain = form.save()
+        complain.refresh_from_db()
+        self.assertEqual(complain.status, "PENDING")
 
     def test_user_string_includes_username_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
@@ -205,3 +229,32 @@ class ModelTests(TestCase):
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+
+class ComplaintStatusMigrationTests(TransactionTestCase):
+    def test_normalizes_only_legacy_pending_status(self):
+        migrate_from = [("apartments", "0005_complains_received_at")]
+        migrate_to = [("apartments", "0006_normalize_complains_status")]
+        executor = MigrationExecutor(connection)
+        executor.migrate(migrate_from)
+        try:
+            apps = executor.loader.project_state(migrate_from).apps
+            user = apps.get_model("apartments", "User").objects.create(username="resident")
+            complains = apps.get_model("apartments", "Complains")
+            expected = {}
+            for status in ("Pending", "PENDING", "RESOLVED", "IGNORED", "UNKNOWN"):
+                complain = complains.objects.create(
+                    user_id=user.pk, complain_text=status, status=status,
+                )
+                expected[complain.pk] = "PENDING" if status == "Pending" else status
+
+            executor = MigrationExecutor(connection)
+            executor.migrate(migrate_to)
+            apps = executor.loader.project_state(migrate_to).apps
+            complains = apps.get_model("apartments", "Complains")
+            self.assertEqual(dict(complains.objects.values_list("pk", "status")), expected)
+            complain = complains.objects.create(user_id=user.pk, complain_text="New complaint")
+            complain.refresh_from_db()
+            self.assertEqual(complain.status, "PENDING")
+        finally:
+            MigrationExecutor(connection).migrate(migrate_to)
