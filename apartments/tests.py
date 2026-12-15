@@ -77,7 +77,7 @@ class PackageViewTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="resident",
             password=self.password,
-            apartament=self.apartment,
+            apartment=self.apartment,
         )
 
     def test_user_without_apartment_sees_error(self):
@@ -98,11 +98,11 @@ class PackageViewTests(TestCase):
 
     def test_user_sees_only_packages_for_their_apartment(self):
         own_package = Package.objects.create(
-            apartament=self.apartment,
+            apartment=self.apartment,
             package_name="Own parcel",
         )
         Package.objects.create(
-            apartament=self.other_apartment,
+            apartment=self.other_apartment,
             package_name="Other parcel",
         )
         self.client.login(username=self.user.username, password=self.password)
@@ -173,6 +173,16 @@ class ComplaintViewTests(TestCase):
 
 
 class ModelTests(TestCase):
+    def test_apartment_field_is_consistent_across_models(self):
+        self.assertEqual(
+            get_user_model()._meta.get_field("apartment").remote_field.model,
+            Apartment,
+        )
+        self.assertEqual(
+            Package._meta.get_field("apartment").remote_field.model,
+            Apartment,
+        )
+
     def test_apartment_string_is_name(self):
         apartment = Apartment.objects.create(name="A101")
 
@@ -181,7 +191,7 @@ class ModelTests(TestCase):
     def test_package_string_includes_name_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
         package = Package.objects.create(
-            apartament=apartment,
+            apartment=apartment,
             package_name="Letter",
         )
 
@@ -201,7 +211,7 @@ class ModelTests(TestCase):
         apartment = Apartment.objects.create(name="A101")
         user = get_user_model().objects.create_user(
             username="resident",
-            apartament=apartment,
+            apartment=apartment,
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
