@@ -118,13 +118,17 @@ class PackageViewTests(TestCase):
 class ComplaintViewTests(TestCase):
     def setUp(self):
         self.password = "CorrectHorseBatteryStaple123!"
+        self.apartment = Apartment.objects.create(name="A101")
+        self.other_apartment = Apartment.objects.create(name="B202")
         self.user = get_user_model().objects.create_user(
             username="resident",
             password=self.password,
+            apartament=self.apartment,
         )
         self.other_user = get_user_model().objects.create_user(
             username="neighbor",
             password=self.password,
+            apartament=self.other_apartment,
         )
 
     def test_authenticated_user_can_create_complain(self):
@@ -137,7 +141,7 @@ class ComplaintViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         complain = Complains.objects.get()
-        self.assertEqual(complain.user, self.user)
+        self.assertEqual(complain.apartament, self.apartment)
         self.assertEqual(complain.complain_text, "The elevator is not working.")
         self.assertEqual(complain.status, "Pending")
 
@@ -154,13 +158,13 @@ class ComplaintViewTests(TestCase):
         )
         self.assertFalse(Complains.objects.exists())
 
-    def test_user_sees_only_their_own_complains(self):
+    def test_user_sees_only_complains_for_their_apartment(self):
         own_complain = Complains.objects.create(
-            user=self.user,
+            apartament=self.apartment,
             complain_text="My complaint",
         )
         Complains.objects.create(
-            user=self.other_user,
+            apartament=self.other_apartment,
             complain_text="Another resident's complaint",
         )
         self.client.login(username=self.user.username, password=self.password)
@@ -170,6 +174,36 @@ class ComplaintViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, own_complain.complain_text)
         self.assertNotContains(response, "Another resident's complaint")
+
+    def test_user_without_apartment_cannot_create_complain(self):
+        user = get_user_model().objects.create_user(
+            username="no-apartment",
+            password=self.password,
+        )
+        self.client.login(username=user.username, password=self.password)
+
+        response = self.client.post(
+            reverse("complains"),
+            {"complain": "The intercom is not working."},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "You are not associated with any apartment.",
+        )
+        self.assertFalse(Complains.objects.exists())
+
+    def test_complain_history_is_preserved_when_user_is_deleted(self):
+        Complains.objects.create(
+            apartament=self.apartment,
+            complain_text="Persistent hallway complaint",
+        )
+
+        self.user.delete()
+
+        complaint = Complains.objects.get()
+        self.assertEqual(complaint.apartament, self.apartment)
 
 
 class ModelTests(TestCase):
@@ -189,9 +223,9 @@ class ModelTests(TestCase):
         self.assertIn("A101", str(package))
 
     def test_complain_defaults_to_pending(self):
-        user = get_user_model().objects.create_user(username="resident")
+        apartment = Apartment.objects.create(name="A101")
         complain = Complains.objects.create(
-            user=user,
+            apartament=apartment,
             complain_text="Noisy hallway",
         )
 
