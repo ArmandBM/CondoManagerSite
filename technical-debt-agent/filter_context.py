@@ -12,6 +12,14 @@ model = os.environ['AI_MODEL']
 
 issues = json.loads(issues_path.read_text(encoding='utf-8'))
 pull_requests = json.loads(prs_path.read_text(encoding='utf-8'))
+# Prioriza a listagem dedicada dos PRs abertos e elimina registros repetidos.
+if len(sys.argv) > 4:
+    open_prs = json.loads(pathlib.Path(sys.argv[4]).read_text(encoding='utf-8'))
+    if len(open_prs) >= 1000:
+        raise SystemExit('Limite de PRs abertos atingido; verifique a paginação')
+    by_number = {pr['number']: pr for pr in pull_requests}
+    by_number.update({pr['number']: pr for pr in open_prs})
+    pull_requests = list(by_number.values())
 filtered_prs = []
 
 for pr in pull_requests:
