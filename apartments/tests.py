@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from .models import Apartment, Complains, Package
@@ -40,6 +40,60 @@ class LoginViewTests(TestCase):
             response.context["error"],
             "Invalid username or password.",
         )
+
+
+class LogoutViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="resident")
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.user)
+
+    def test_get_is_rejected_and_preserves_session(self):
+        response = self.client.get(reverse("logout"))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.headers["Allow"], "POST")
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.user.pk))
+
+    def test_post_without_csrf_token_is_rejected_and_preserves_session(self):
+        response = self.client.post(reverse("logout"))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.user.pk))
+
+    def test_post_with_form_csrf_token_logs_user_out(self):
+        from html.parser import HTMLParser
+
+        class LogoutFormParser(HTMLParser):
+            token = None
+            in_logout_form = False
+
+            def handle_starttag(parser, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "form":
+                    parser.in_logout_form = (
+                        attrs.get("action") == reverse("logout")
+                        and attrs.get("method", "").lower() == "post"
+                    )
+                if (tag == "input" and parser.in_logout_form
+                        and attrs.get("name") == "csrfmiddlewaretoken"):
+                    parser.token = attrs.get("value")
+
+            def handle_endtag(parser, tag):
+                if tag == "form":
+                    parser.in_logout_form = False
+
+        page = self.client.get(reverse("index"))
+        parser = LogoutFormParser()
+        parser.feed(page.content.decode())
+        self.assertTrue(parser.token)
+
+        response = self.client.post(
+            reverse("logout"), {"csrfmiddlewaretoken": parser.token}
+        )
+
+        self.assertRedirects(response, reverse("login"))
+        self.assertNotIn("_auth_user_id", self.client.session)
 
 
 class IndexViewTests(TestCase):
