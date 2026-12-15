@@ -8,10 +8,10 @@ admin.site.register(Apartment)
 
 class CustomUserAdmin(UserAdmin):
     fieldsets = UserAdmin.fieldsets + (
-        ("Apartment", {"fields": ("apartament",)}),
+        ("Apartment", {"fields": ("apartment",)}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ("Apartment", {"fields": ("apartament",)}),
+        ("Apartment", {"fields": ("apartment",)}),
     )
         
 admin.site.register(User, CustomUserAdmin)
