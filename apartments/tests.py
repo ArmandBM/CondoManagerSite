@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.contrib import admin
 from django.test import TestCase
 from django.urls import reverse
 
@@ -77,7 +78,7 @@ class PackageViewTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="resident",
             password=self.password,
-            apartament=self.apartment,
+            apartment=self.apartment,
         )
 
     def test_user_without_apartment_sees_error(self):
@@ -98,11 +99,11 @@ class PackageViewTests(TestCase):
 
     def test_user_sees_only_packages_for_their_apartment(self):
         own_package = Package.objects.create(
-            apartament=self.apartment,
+            apartment=self.apartment,
             package_name="Own parcel",
         )
         Package.objects.create(
-            apartament=self.other_apartment,
+            apartment=self.other_apartment,
             package_name="Other parcel",
         )
         self.client.login(username=self.user.username, password=self.password)
@@ -181,7 +182,7 @@ class ModelTests(TestCase):
     def test_package_string_includes_name_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
         package = Package.objects.create(
-            apartament=apartment,
+            apartment=apartment,
             package_name="Letter",
         )
 
@@ -201,7 +202,13 @@ class ModelTests(TestCase):
         apartment = Apartment.objects.create(name="A101")
         user = get_user_model().objects.create_user(
             username="resident",
-            apartament=apartment,
+            apartment=apartment,
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+    def test_admin_uses_apartment_field(self):
+        user_admin = admin.site._registry[get_user_model()]
+
+        self.assertIn("apartment", user_admin.fieldsets[-1][1]["fields"])
+        self.assertIn("apartment", user_admin.add_fieldsets[-1][1]["fields"])
