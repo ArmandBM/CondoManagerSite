@@ -77,8 +77,11 @@ class PackageViewTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="resident",
             password=self.password,
-            apartament=self.apartment,
+            apartment=self.apartment,
         )
+
+    def test_user_creation_sets_apartment(self):
+        self.assertEqual(self.user.apartment, self.apartment)
 
     def test_user_without_apartment_sees_error(self):
         user = get_user_model().objects.create_user(
@@ -98,11 +101,11 @@ class PackageViewTests(TestCase):
 
     def test_user_sees_only_packages_for_their_apartment(self):
         own_package = Package.objects.create(
-            apartament=self.apartment,
+            apartment=self.apartment,
             package_name="Own parcel",
         )
         Package.objects.create(
-            apartament=self.other_apartment,
+            apartment=self.other_apartment,
             package_name="Other parcel",
         )
         self.client.login(username=self.user.username, password=self.password)
@@ -181,7 +184,7 @@ class ModelTests(TestCase):
     def test_package_string_includes_name_and_apartment(self):
         apartment = Apartment.objects.create(name="A101")
         package = Package.objects.create(
-            apartament=apartment,
+            apartment=apartment,
             package_name="Letter",
         )
 
@@ -201,7 +204,41 @@ class ModelTests(TestCase):
         apartment = Apartment.objects.create(name="A101")
         user = get_user_model().objects.create_user(
             username="resident",
-            apartament=apartment,
+            apartment=apartment,
         )
 
         self.assertEqual(str(user), "resident - Apartment: A101")
+
+
+class AdminTests(TestCase):
+    def setUp(self):
+        self.password = "CorrectHorseBatteryStaple123!"
+        self.apartment = Apartment.objects.create(name="A101")
+        self.admin = get_user_model().objects.create_superuser(
+            username="admin",
+            password=self.password,
+            apartment=self.apartment,
+        )
+
+    def test_user_admin_change_page_displays_apartment(self):
+        self.client.login(username=self.admin.username, password=self.password)
+
+        response = self.client.get(
+            f"/admin/apartments/user/{self.admin.pk}/change/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.apartment.name)
+
+    def test_package_admin_list_displays_apartment(self):
+        package = Package.objects.create(
+            apartment=self.apartment,
+            package_name="Letter",
+        )
+        self.client.login(username=self.admin.username, password=self.password)
+
+        response = self.client.get("/admin/apartments/package/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.apartment.name)
+        self.assertContains(response, package.package_name)
