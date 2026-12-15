@@ -13,6 +13,22 @@ class LoginViewTests(TestCase):
             password=self.password,
         )
 
+    def test_authenticated_user_is_redirected_to_index(self):
+        self.client.force_login(self.user)
+        session_key = self.client.session.session_key
+
+        for method in ("get", "post"):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(reverse("login"))
+
+                self.assertRedirects(response, reverse("index"))
+                self.assertEqual(self.client.session.session_key, session_key)
+                self.assertEqual(
+                    self.client.session["_auth_user_id"],
+                    str(self.user.pk),
+                )
+                self.assertTrue(response.wsgi_request.user.is_authenticated)
+
     def test_valid_credentials_log_user_in(self):
         response = self.client.post(
             reverse("login"),
