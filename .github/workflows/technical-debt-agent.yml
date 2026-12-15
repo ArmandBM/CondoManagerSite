@@ -83,17 +83,22 @@ jobs:
             --limit 100 \
             --json number,title,body,headRefName,state,comments,author \
             > "$RUNNER_TEMP/pull-requests.json"
+          gh pr list --state open --limit 1000 \
+            --json number,title,body,headRefName,state,comments,author \
+            > "$RUNNER_TEMP/open-pull-requests.json"
           python technical-debt-agent/filter_context.py \
             "$RUNNER_TEMP/issues.json" \
             "$RUNNER_TEMP/pull-requests.json" \
-            "$RUNNER_TEMP/context.json"
-          rm -f "$RUNNER_TEMP/pull-requests.json" "$RUNNER_TEMP/issues.json"
+            "$RUNNER_TEMP/context.json" \
+            "$RUNNER_TEMP/open-pull-requests.json"
+          rm -f "$RUNNER_TEMP/open-pull-requests.json" "$RUNNER_TEMP/pull-requests.json" "$RUNNER_TEMP/issues.json"
       - name: Analyze and propose changes
         env:
           NANOGPT_API_KEY: ${{ secrets.NANOGPT_API_KEY }}
           DEBT_CONTEXT: ${{ runner.temp }}/context.json
           PUBLISH: ${{ inputs.publish }}
           MAX_FINDINGS: ${{ inputs.max_findings }}
+          MAX_DISCOVERY_ROUNDS: "3"
           AI_MODEL: ${{ inputs.model }}
         run: python technical-debt-agent/agent.py
       - uses: actions/upload-artifact@v4

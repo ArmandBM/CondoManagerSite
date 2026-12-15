@@ -164,7 +164,7 @@ Considere as seguintes regras:
 - Uma issue fechada não comprova, isoladamente, que o problema deixou de existir.
 - Um débito identificado anteriormente pode continuar válido.
 
-Não descarte um achado exclusivamente porque ele já apareceu em outra execução ou pull request.
+Em modo diagnóstico, não descarte um achado exclusivamente porque apareceu anteriormente. Em modo publicação, não retorne débitos com proposta aberta do mesmo modelo nem candidatos já avaliados na execução atual; compare causa, evidência e escopo, não apenas o título. Um PR fechado sem merge não bloqueia uma nova proposta. Um PR integrado exige verificar se o débito ainda existe no código atual.
 
 Não confunda identificação anterior, proposta de remediação e resolução efetiva.
 
@@ -294,7 +294,7 @@ Não substitua débitos autodeclarados válidos por débitos não autodeclarados
 
 Cada achado deve representar um débito técnico independente.
 
-O limite informado representa uma quantidade máxima, não uma quantidade obrigatória.
+O limite informado representa a quantidade máxima de candidatos novos solicitados nesta rodada, não uma quantidade obrigatória. Em rodadas de reposição, considere as exclusões fornecidas pelo orquestrador e continue priorizando SATD elegíveis.
 Não duplique achados nem subdivida artificialmente um mesmo problema.
 
 Não invente débitos para atingir o limite.

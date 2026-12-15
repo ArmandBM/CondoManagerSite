@@ -1,7 +1,10 @@
 import pathlib, subprocess, sys, os, json, re, tempfile
+from agent import normalized_title, open_model_prs
 folder=pathlib.Path(sys.argv[1]); base=os.environ['BASE']; original=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
 
 model = os.environ['AI_MODEL']
+run_id = os.environ['GITHUB_RUN_ID']
+run_attempt = os.environ['GITHUB_RUN_ATTEMPT']
 model_slug = re.sub(r'[^a-z0-9-]+', '-', model.lower()).strip('-')
 
 
@@ -13,9 +16,20 @@ run('git','config','user.name','technical-debt-agent[bot]'); run('git','config',
 for patch in sorted(folder.glob('*.patch')):
     key=patch.stem
     if not re.fullmatch('[0-9a-f]{12}',key): continue
-    branch=f'technical-debt/{model_slug}/{key}'
-    if subprocess.check_output(['git','ls-remote','--heads','origin',branch],text=True).strip(): continue
+    branch=f'technical-debt/{model_slug}/{key}-{run_id}-{run_attempt}'
     d=json.loads(patch.with_suffix('.json').read_text())
+    # Reconfere apenas PRs abertos do mesmo modelo antes de publicar.
+    open_prs = json.loads(subprocess.check_output(
+        ['gh', 'pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'title,state'], text=True))
+    if len(open_prs) >= 1000:
+        raise SystemExit('Limite de PRs abertos atingido; verifique a paginação')
+    if any(pr['key'] == key or normalized_title(pr['title']) == normalized_title(d['title'])
+           for pr in open_model_prs(open_prs, model)):
+        print(f'[SKIP] PR aberto do mesmo modelo: {key}', flush=True)
+        continue
+    if subprocess.check_output(['git','ls-remote','--heads','origin',branch],text=True).strip():
+        print(f'[SKIP] Branch desta tentativa já existe: {branch}', flush=True)
+        continue
     run('git','switch','--detach',original); run('git','switch','-c',branch)
     run('git','apply','--index',str(patch))
     paths=subprocess.check_output(['git','diff','--cached','--name-only','-z'],text=True).split('\0')[:-1]
