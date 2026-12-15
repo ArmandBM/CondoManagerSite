@@ -29,6 +29,31 @@ class LoginViewTests(TestCase):
             str(self.user.pk),
         )
 
+    def test_authenticated_user_get_login_redirects_to_index(self):
+        self.client.login(username=self.user.username, password=self.password)
+
+        response = self.client.get(reverse("login"))
+
+        self.assertRedirects(
+            response,
+            reverse("index"),
+            fetch_redirect_response=False,
+        )
+
+    def test_authenticated_user_post_login_redirects_to_index(self):
+        self.client.login(username=self.user.username, password=self.password)
+
+        response = self.client.post(
+            reverse("login"),
+            {"username": "other-resident", "password": "wrong-password"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("index"),
+            fetch_redirect_response=False,
+        )
+
     def test_invalid_password_shows_error(self):
         response = self.client.post(
             reverse("login"),
