@@ -12,24 +12,25 @@ def index(request):
     })
 
 def login_view(request):
-    if not request.user.is_authenticated:
-        if request.method == "POST":
-            username = request.POST.get("username")
-            password = request.POST.get("password")
-            user = authenticate(request, username=username, password=password)
-            if user is not None:
-                login(request, user)
-                return HttpResponseRedirect(reverse("index"))
-            else:
-                return render(request, "apartments/login.html", {
-                    "title": "Login",
-                    "error": "Invalid username or password."
-                })
+    if request.user.is_authenticated:
+        return HttpResponseRedirect(reverse("index"))
+
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            login(request, user)
+            return HttpResponseRedirect(reverse("index"))
         else:
             return render(request, "apartments/login.html", {
-                "title": "Login"
+                "title": "Login",
+                "error": "Invalid username or password."
             })
-    #TODO: Treat case when the user is already logged in. Rare, but possible.
+    else:
+        return render(request, "apartments/login.html", {
+            "title": "Login"
+        })
 
 def logout_redirect(request):
     logout(request)
